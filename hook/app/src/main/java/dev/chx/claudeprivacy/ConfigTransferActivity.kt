@@ -92,12 +92,19 @@ class ConfigTransferActivity : Activity() {
     }
 
     private fun confirmImport(config: JSONObject) {
-        val integrityWarning = if (config.getJSONObject("spoof").optBoolean("playIntegrity"))
-            "\n\nPlay Integrity 拦截已开启。不建议开启，可能影响登录或支付。" else ""
+        val flags = config.getJSONObject("spoof")
+        val warnings = buildString {
+            if (flags.optBoolean("playIntegrity")) append(
+                "\n\n已开启「阻止 Play Integrity」。Claude 1.261210.19 会锁定启动，其他版本可能影响登录或支付。"
+            )
+            if (!flags.optBoolean("sift")) append(
+                "\n\n已关闭「Sift 指纹」。Claude 1.261210.19 仍需替换 Sift 字段时会锁定启动。"
+            )
+        }
         val message = "将覆盖当前配置并重新锁定目标应用。\n\n" +
             "允许的 IPv4：${config.getJSONArray("allowedIps").length()} 个\n" +
             "时区：${config.getString("timezone")}\n语言：${config.getString("language")}\n\n" +
-            "Android ID、设备替身和全部开关将沿用文件中的值。导入后请重启 Claude／Duet。" + integrityWarning
+            "Android ID、设备替身和全部开关将沿用文件中的值。导入后请重启 Claude／Duet。" + warnings
         AlertDialog.Builder(this)
             .setTitle("导入配置？")
             .setMessage(message)

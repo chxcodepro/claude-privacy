@@ -2,6 +2,20 @@
 
 本文件保留各版本的验证结果和早期修复依据。当前使用说明见 [README](../README.md)，版本变化见[更新记录](../CHANGELOG.zh.md)。
 
+## v0.2.1 与 Claude 1.261210.19
+
+使用本地两份 APK 回归。v0.2.0 通过 1.261205.13 的检查后，在 1.261210.19 上报错 `Required privacy interface missing: DEVICE`。两版的字段、权限、界面文案及保护范围见[样本对比](APK-1.261210.19.md)。失败记录保存在 `artifacts/claude-26121019-red.xml`。
+
+Hook 23 的 debug 和 release 各 32 项 JVM 测试通过，无跳过。旧样本保留逐字段序列化器和可选项的接口断言。新样本已改为紧凑字段表，测试改为核对字段、实例数量、上报地址，以及缺少域名阻断或开启不兼容选项时的拒绝行为。两份样本都核对统计许可头和 DeviceReport 配置识别结果与原始 DEX 是否一致。未运行 Duet 原始样本。
+
+另复现了只换 APK 样本时 Gradle 沿用旧测试报告的问题。将三个可选 APK 声明为测试输入后，先提供上版，再增加新版，两次均不强制重跑，JUnit 报告分别包含一份、两份样本。完整构建和重复检查记录在 `artifacts/claude-26121019-full-gradle.txt`、`claude-26121019-cache-prior.txt`、`claude-26121019-cache-both.txt`。
+
+`vp run ready` 通过格式、lint、类型检查、17 项前端单元测试、8 项 Chromium E2E 和生产构建。新增设置预览回归先复现旧版误导性提示，再验证修复。未改动任何 E2E 断言。Hook 健康检查、诊断日志与 WebView 定向脚本通过。
+
+Android SDK 在线清单请求超时等待，使用项目内缓存离线执行 `scripts/package.ps1` 完成打包。ZIP 中的 22 个文件均与模块源文件、默认配置、WebUI 构建及 release APK 一致。已核对模块 versionCode 29、更新地址、Hook versionCode 23 和不可调试标记，`apksigner` 验证通过且证书与[固定发布证书](SIGNING.md)一致。日志位于 `artifacts/claude-26121019-ready.txt`、`claude-26121019-package.txt`、`claude-26121019-zip-check.txt` 和 `claude-26121019-hook-signature.txt`。
+
+没有在手机上安装或运行。静态契约测试不覆盖 LSPosed 实际注入、域名阻断自检、原生网络、应用缓存及真实业务流程。所有目标版本在「Sift 指纹」开启且阻断自检失败时都会锁定启动，旧版 Claude 和 Duet 也需真机复核。
+
 ## v0.2.0：Claude 采集保镖、环境保护和台账
 
 `vp run ready` 通过：格式、lint、类型检查、16 项前端单元测试、8 项 Chromium E2E 和生产构建。新增旅程覆盖地区预设、熔断模式、保护开关保存／重载、关闭恢复，以及保存其他区域时保留未提交的保护草稿且不覆盖已保存语言。已有 E2E 断言没有修改或放宽。

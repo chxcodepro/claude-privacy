@@ -86,6 +86,9 @@ export const spoofGroups = [
   },
 ] as const;
 
+export const integrityWarning =
+  "Claude 1.261210.19 不支持此项，开启后会锁定启动。其他版本可能影响登录或支付。";
+
 export function spoofPreview(
   key: keyof PrivacyConfig["spoof"],
   config: PrivacyConfig,
@@ -93,23 +96,27 @@ export function spoofPreview(
 ): string {
   if (key === "playIntegrity")
     return config.spoof.playIntegrity
-      ? "已阻止申请与 token 上报；不建议开启，可能影响登录或支付"
-      : "不建议开启 · 可能影响登录或支付";
+      ? integrityWarning
+      : "建议保持关闭。Claude 1.261210.19 不支持此项。";
+  if (key === "sift")
+    return config.spoof.sift
+      ? "阻断 Sift 上报域名。Claude 1.261210.19 不再逐字段替换。"
+      : "未阻断上报。Claude 1.261210.19 仍需替换 Sift 字段时会锁定启动。";
   if (!config.spoof[key]) return "使用原值";
   const value = config.values;
-  const previews: Record<keyof PrivacyConfig["spoof"], string> = {
+  const previews: Record<typeof key, string> = {
     timezone: `${config.timezone} · ${utcOffset(config.timezone)}`,
     language: config.language,
     androidId: value.androidId || "首次生成时写入",
     device: `${value.manufacturer} · ${value.model} · ${value.device}`,
     build: value.buildFingerprint.replaceAll("{release}", release),
     hardware: "arm64-v8a · armeabi-v7a",
-    localIps: "空列表",
+    localIps: "仅旧版 Sift · 地址列表置空",
     carrier: `${value.carrierName || "无运营商"} · SIM ${value.simCountry || "未知"} · 网络 ${value.networkCountry || "未知"}`,
     network: "CCT 上报省略网络类型和移动子类型",
-    battery: `${value.batteryPercent}% · 未充电 · 健康`,
-    root: "su 无 · Root 证据列表空",
-    packages: "已安装应用列表为空 · 指定包隐藏",
+    battery: `仅旧版 Sift · ${value.batteryPercent}% · 未充电 · 健康`,
+    root: "隐藏部分文件路径 · 旧版 Sift 证据列表置空",
+    packages: "隐藏指定应用 · 旧版 Sift 应用列表置空",
     screen: `${value.screenWidth} × ${value.screenHeight}`,
     sentryScreenshot: "不附加截图",
     sentryHierarchy: "不附加界面层级",
@@ -118,9 +125,7 @@ export function spoofPreview(
     datadog: "阻断 Datadog 上报",
     firebaseId: "阻断 Firebase 注册",
     fcm: "阻断 FCM 注册",
-    sift: "阻断 Sift 上报",
     plaid: "阻断 Plaid 上报",
-    playIntegrity: "阻止 Play Integrity",
   };
   return previews[key];
 }

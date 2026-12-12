@@ -621,11 +621,11 @@ class HookEntry : IXposedHookLoadPackage {
         if (spoof.optBoolean("carrier")) hookCarrier(values)
         val app = context.applicationInfo
         val apks = (listOf(app.sourceDir) + app.splitSourceDirs.orEmpty()).map(::File)
+        val blockedHosts = hookTelemetryHosts(spoof)
         WirePrivacyHooks(lpparam.classLoader, ::audit) { blockPrivacyFailure(context, it) }
-            .install(apks, config, target.wireTargets)
+            .install(apks, config, target.wireTargets, blockedHosts)
         if (spoof.optBoolean("packages")) hookPackageProbe()
         hookSentry(lpparam, spoof)
-        hookTelemetryHosts(spoof)
         webViewSpoof = WebViewSpoof(
             spoof.optBoolean("language"), spoof.optBoolean("timezone"),
             config.optString("language", "en-US"), TimeZone.getDefault().id
@@ -742,7 +742,9 @@ class HookEntry : IXposedHookLoadPackage {
         }
     }
 
-    private fun hookTelemetryHosts(spoof: JSONObject) {
+    private class BlockedTelemetryHost(val host: String) : UnknownHostException("Blocked telemetry host: $host")
+
+    private fun hookTelemetryHosts(spoof: JSONObject): Set<String> {
         val blocked = buildSet {
             if (spoof.optBoolean("sentryTelemetry")) add("ingest.us.sentry.io")
             if (spoof.optBoolean("datadog")) {
@@ -753,32 +755,37 @@ class HookEntry : IXposedHookLoadPackage {
             }
             if (spoof.optBoolean("firebaseId")) add("firebaseinstallations.googleapis.com")
             if (spoof.optBoolean("fcm")) add("fcmregistrations.googleapis.com")
-            if (spoof.optBoolean("sift")) add("api3.siftscience.com")
+            if (spoof.optBoolean("sift")) add(SIFT_HOST)
             if (spoof.optBoolean("plaid")) {
                 add("production.plaid.com")
                 add("sandbox.plaid.com")
                 add("analytics.plaid.com")
             }
         }
-        if (blocked.isEmpty()) return
+        if (blocked.isEmpty()) return emptySet()
         fun isBlocked(host: String) = blocked.any { host.equals(it, true) || host.endsWith(".$it", true) }
-        XposedBridge.hookAllMethods(InetAddress::class.java, "getAllByName", object : XC_MethodHook() {
+        val dnsHooks = XposedBridge.hookAllMethods(InetAddress::class.java, "getAllByName", object : XC_MethodHook() {
             override fun beforeHookedMethod(param: MethodHookParam) {
                 val host = param.args.firstOrNull() as? String ?: return
-                if (isBlocked(host)) param.throwable = UnknownHostException("Blocked telemetry host: $host")
+                if (isBlocked(host)) param.throwable = BlockedTelemetryHost(host)
             }
         })
-        XposedBridge.hookAllMethods(URL::class.java, "openConnection", object : XC_MethodHook() {
+        val urlHooks = XposedBridge.hookAllMethods(URL::class.java, "openConnection", object : XC_MethodHook() {
             override fun beforeHookedMethod(param: MethodHookParam) {
                 val host = (param.thisObject as URL).host
-                if (isBlocked(host)) param.throwable = UnknownHostException("Blocked telemetry host: $host")
+                if (isBlocked(host)) param.throwable = BlockedTelemetryHost(host)
             }
         })
-        blocked.forEach { host ->
-            audit("javaBlock:$host") {
-                // openConnection creates a handle; without connect() it does not send a request.
-                runCatching { URL("https://$host/").openConnection() }.exceptionOrNull() is UnknownHostException
-            }
+        return blocked.filterTo(mutableSetOf()) { host ->
+            // openConnection creates a handle; without connect() it does not send a request.
+            val failure = runCatching { URL("https://$host/").openConnection() }.exceptionOrNull()
+            val verified = dnsHooks.isNotEmpty() && urlHooks.isNotEmpty() &&
+                failure is BlockedTelemetryHost && failure.host == host
+            audit("javaBlock:$host") { verified }
+            if (host == SIFT_HOST && !verified) throw WireContractException(
+                "Sift 域名阻断自检失败，已锁定联网。请检查 Hook 作用域并导出诊断日志。"
+            )
+            verified
         }
     }
 

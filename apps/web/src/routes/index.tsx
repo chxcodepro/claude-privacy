@@ -30,6 +30,7 @@ import {
   type ProbeResult,
 } from "#src/module-bridge.ts";
 import {
+  integrityWarning,
   ipTimezone,
   isPublicIPv4,
   parseConfig,
@@ -750,9 +751,7 @@ function HomePage() {
                       if (
                         key === "playIntegrity" &&
                         checked &&
-                        !window.confirm(
-                          "不建议开启。阻止 Play Integrity 可能导致登录或支付失败，重启 Claude／Duet 后生效。确认开启？",
-                        )
+                        !window.confirm(`${integrityWarning}重启应用后生效。确认开启？`)
                       )
                         return;
                       void commit({ ...config, spoof: { ...config.spoof, [key]: checked } });

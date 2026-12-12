@@ -2,9 +2,9 @@
 
 面向 Claude Android 与 Claude Duet 的 SukiSU Ultra 模块与 LSPosed Hook，提供公网 IPv4 启动核验、应用内隐私替身配置和本地诊断日志。设置界面跟随系统明暗主题。
 
-**支持 `com.anthropic.claude` 与 `com.anthropic.aibo`** · 已对 Claude **1.261113.19 / 1.261117.19 / 1.261120.19 / 1.261124.19 / 1.261127.19 / 1.261201.19 / 1.261205.13** 和 Claude Duet **1.261125.9** 完成 APK 接口静态检查。
+**支持 `com.anthropic.claude` 与 `com.anthropic.aibo`** · 已对 Claude **1.261113.19 / 1.261117.19 / 1.261120.19 / 1.261124.19 / 1.261127.19 / 1.261201.19 / 1.261205.13 / 1.261210.19** 和 Claude Duet **1.261125.9** 完成 APK 接口静态检查。
 
-当前版本 **v0.2.0 / Hook versionCode 22** 新增 Claude 采集保镖、进程内环境保护和本地诊断台账，保留 Claude **1.261205.13** 的协议适配及现有 Duet 功能。Hook 使用固定发布签名；Play Integrity 拦截继续默认关闭，设备报告拦截、统计许可 `refused` 和严格出口核验沿用现有策略。详见 [Claude 保护说明](docs/CLAUDE-PROTECTION.md) 与 [APK 审查](docs/APK-1.261205.13.md)。
+当前版本 **v0.2.1 / Hook versionCode 23** 适配 Claude **1.261210.19** 的默认配置。请保持「Sift 指纹」开启、「阻止 Play Integrity」关闭。新版 Sift 仅使用 Java 层上报域名阻断，旧版的逐字段替换和 DeviceReport 配置接口在新样本中未找到。升级前请查看[两版 APK 对比与保护范围](docs/APK-1.261210.19.md)和 [Claude 保护说明](docs/CLAUDE-PROTECTION.md)。
 
 [下载 ZIP](https://github.com/chxcodepro/claude-privacy/releases) · [更新记录](CHANGELOG.zh.md) · [问题反馈](https://github.com/chxcodepro/claude-privacy/issues)
 
@@ -33,13 +33,13 @@
 
 - **出口核验**：Claude 启动、回到前台或网络变化时核验公网 IPv4。白名单为空时锁定；实测地址精确命中白名单、国家码有效且非中国大陆（CN）后才放行。IPv6 保持拒绝。
 - **失败恢复**：后台与换网取消旧核验，网络信息就绪后再探测；临时连接错误自动重试一次。失败页可重新核验，退出会回收联网并结束当前进程。
-- **隐私替身**：配置 Android ID、厂商与机型、系统构建、运营商、电池、屏幕尺寸、时区和语言，按项开关并预览或编辑替身值。
+- **隐私替身**：配置 Android ID、厂商与机型、系统构建、运营商、屏幕尺寸、时区和语言。电池和本机网卡地址逐字段替换仅适用于旧版 Sift。
 - **随机设备档案**：生成一组匹配的设备字段与合成构建指纹，先进入草稿，确认保存后固定使用。Android ID 在首次配置时随机生成并保存。
 - **时区选择**：支持自定义或按 IP 使用已保存的时区；从离线 IANA 列表按名称、UTC 偏移搜索，例如 `UTC+8`、`UTC-7`。
 - **采集拦截**：覆盖适配样本中的 Sift、Plaid、Sentry、Google CCT、WebView 相关信息及部分 Java 遥测网络调用。
-- **设备报告拦截**：关闭新版 DeviceReport 的注册、登录和支付采集入口，阻止该链路的 26 项硬件指纹采集、报告上传及一次性设备属性证明申请。此项始终启用。
+- **设备报告拦截**：在包含已识别 DeviceReport 配置的版本中关闭该报告。1.261210.19 未找到旧版 26 项报告接口，仍有独立的新账户设备信息请求，不能据此认定所有设备采集都已停止。
 - **统计许可**：包含 `Anthropic-Client-Analytics` 的请求固定发送 `refused`，其他请求头与业务请求保持原样。KYC 身份验证沿用应用原流程。
-- **Play Integrity 可选拦截**：默认关闭，标注「不建议开启」。开启后阻止 Classic token 申请、Standard 预热与请求，并在登录和购买载体中省略对应 token 字段；可能影响登录或支付。
+- **Play Integrity 可选拦截**：默认关闭。Claude 1.261210.19 不支持此项，开启会锁定启动。此前支持该选项的应用版本仍可能受登录或支付限制。
 - **出口守护**：查看运行状态、手动启动守护，按核验进程回收临时放行。临时 IPv4 例外由守护续租，距上次续租 8 秒后在内核中到期。
 - **本地诊断**：记录启动、心跳、退出、锁状态和核验阶段，可导出 TXT。导出排除配置原文、实际替身值、完整公网 IP、登录信息和聊天内容。
 - **配置迁移**：导出或导入完整 JSON 配置，沿用 IP 白名单、时区、语言、Android ID、设备替身和全部开关。
@@ -76,8 +76,8 @@
 
 1. 在模块设置中点击 **检查更新**，或从 [Releases](https://github.com/chxcodepro/claude-privacy/releases) 下载开发版 ZIP。
 2. 在 SukiSU Ultra 中覆盖安装模块并重启。
-3. 回到模块设置，按提示点击 **更新 Hook**，升级到 `versionCode` **21**；使用 Duet 时在 LSPosed 中补勾其作用域。首次从 debug 签名切换到固定发布签名时，先导出配置，再卸载并重装后壳，重新授予 Root 并启用 LSPosed 作用域，详见[签名迁移](docs/SIGNING.md)。
-4. 强制停止已运行的目标应用，再重新打开并完成核验。
+3. 回到模块设置，按提示点击 **更新 Hook**，升级到 `versionCode` **23**。使用 Duet 时在 LSPosed 中补勾其作用域。首次从 debug 签名切换到固定发布签名时，先导出配置，再卸载并重装后壳，重新授予 Root 并启用 LSPosed 作用域，详见[签名迁移](docs/SIGNING.md)。
+4. 使用 Claude 1.261210.19 时，在「诊断与第三方」确认 **Sift 指纹开启、阻止 Play Integrity 关闭**。强制停止已运行的目标应用，再重新打开并完成核验。
 
 升级保留白名单和替身设置，配置文件位于 `/data/adb/claude_privacy/config.json`。使用相同发布签名的后续版本可覆盖安装后壳，保留其应用数据；更新后可复查 Root 授权和 LSPosed 作用域。
 
@@ -93,11 +93,11 @@
 
 ## 使用与故障排查
 
-### Play Integrity 保持默认关闭
+### Claude 1.261210.19 启动锁定
 
-「诊断与第三方」中的 **阻止 Play Integrity** 默认关闭，旧配置与旧备份也按关闭处理。该项不建议开启，开启前会确认登录／支付风险；导入开启该项的备份时也会提示。
+查看「访问状态」中的错误详情。若显示缺少逐字段替换接口，请开启 **Sift 指纹**。开启该项后，所有版本的 Claude 和 Duet 都会在域名阻断自检失败时锁定启动，请检查 LSPosed 作用域并导出诊断日志。Java 层阻断只覆盖已知域名的相关调用，应用仍可能在本地采集或暂存数据，原生网络路径需另行验证。
 
-开启后返回失败任务并省略对应证明 token，客户端继续走原有失败分支，服务端决定是否接受请求。出现登录或支付问题时关闭该项，并重启 Claude／Duet。此项独立于时区、语言、IP 核验与新版设备报告拦截。
+**阻止 Play Integrity** 默认为关闭。新样本的登录和购买数据已改用另一种格式，无法使用旧的过滤接口。若已开启，请关闭后重启应用。升级和导入不会擅自改写已保存的开关。
 
 ### 添加允许的公网 IPv4
 
@@ -141,7 +141,7 @@ vp install
 ./scripts/package.ps1
 ```
 
-产物：`artifacts/claude-privacy-0.1.25-dev.zip`，包含 WebUI、Hook APK 和模块脚本。打包脚本仅使用已签名、不可调试的 release Hook APK；签名前校验固定公开证书，缺少私钥或证书不匹配时构建失败。仅开发调试时可在 `hook` 目录运行 `./gradlew.bat :app:assembleDebug`，不需要发布密钥。
+构建生成的 `artifacts/claude-privacy-0.2.1-dev.zip` 包含 WebUI、Hook APK 和模块脚本。打包脚本仅使用已签名、不可调试的 release Hook APK，签名前校验固定公开证书，缺少私钥或证书不匹配时构建失败。仅开发调试时可在 `hook` 目录运行 `./gradlew.bat :app:assembleDebug`，不需要发布密钥。
 
 ### 项目结构
 

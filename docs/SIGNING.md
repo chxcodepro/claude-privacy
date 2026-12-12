@@ -30,7 +30,7 @@ Hook `dev.chx.claudeprivacy` 从 versionCode **21** 开始采用固定发布证�
 
 1. 在模块设置导出完整配置。
 2. 卸载旧 **Claude Hook**（`dev.chx.claudeprivacy`），保留 SukiSU 模块和 `/data/adb/claude_privacy/config.json`。
-3. 安装新版模块 ZIP，在模块 WebUI 安装 Hook **21**。
+3. 安装新版模块 ZIP，在模块 WebUI 安装随包提供的 Hook。
 4. 重新授予 Hook Root 权限，在 LSPosed 启用后壳并勾选 Claude／Duet。
 5. 强制停止目标应用后重新打开，确认白名单和替身设置及出口核验。配置缺失时使用备份导入。
 

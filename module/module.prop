@@ -1,7 +1,7 @@
 id=claude_privacy
 name=Claude Hook
-version=0.2.0-dev
-versionCode=28
+version=0.2.1-dev
+versionCode=29
 author=chxcodepro
-description=Claude collection guard, environment protection and local ledger; Claude Duet hooks (development build)
+description=Claude 1.261210.19 compatibility, collection guard and local ledger for Claude, plus Claude Duet hooks (development build)
 updateJson=https://raw.githubusercontent.com/chxcodepro/claude-privacy/main/update.json

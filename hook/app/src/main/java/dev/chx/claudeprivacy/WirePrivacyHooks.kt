@@ -11,7 +11,7 @@ internal class WirePrivacyHooks(
     private val audit: (String, () -> Boolean) -> Unit,
     private val onFailure: (WireContractException) -> Unit,
 ) {
-    fun install(apks: List<File>, config: JSONObject, supported: Set<WireTarget>) {
+    fun install(apks: List<File>, config: JSONObject, supported: Set<WireTarget>, blockedHosts: Set<String>) {
         val flags = config.getJSONObject("spoof")
         val enabled = flags.keys().asSequence().filter { flags.getBoolean(it) }.toSet()
         val data = config.getJSONObject("values")
@@ -22,7 +22,7 @@ internal class WirePrivacyHooks(
         val required = supported.filter {
             if (it == WireTarget.CCT) "network" in enabled else replacements.getValue(it).isNotEmpty()
         }.toSet()
-        val targets = findPrivacyTargets(apks, required, "playIntegrity" in enabled)
+        val targets = findPrivacyTargets(apks, required, "playIntegrity" in enabled, blockedHosts)
         targets.deviceReportConfig?.let { installDeviceReportConfig(Class.forName(it, false, loader)) }
         targets.analyticsHeader?.let { installAnalyticsHeader(it) }
         if ("playIntegrity" in enabled) {
@@ -31,8 +31,12 @@ internal class WirePrivacyHooks(
                 installSerializer(Class.forName(name, false, loader), "PLAY_INTEGRITY", emptyMap(), keys)
             }
         }
-        for (target in required) {
-            val type = Class.forName(targets.wire.getValue(target), false, loader)
+        for ((target, binding) in targets.wire) {
+            if (binding is WireBinding.CompactSift) {
+                DiagnosticEvents.record("sift_host_only", "target=${target.name}")
+                continue
+            }
+            val type = Class.forName(binding.name, false, loader)
             if (target == WireTarget.CCT) installCct(type)
             else installSerializer(type, target.name, replacements.getValue(target))
             DiagnosticEvents.record("adapter_installed", "target=${target.name}")

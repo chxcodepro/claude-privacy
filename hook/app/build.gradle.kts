@@ -34,6 +34,13 @@ val verifyReleaseIdentity by tasks.registering {
 
 tasks.matching { it.name == "preReleaseBuild" }.configureEach { dependsOn(verifyReleaseIdentity) }
 
+tasks.withType<Test>().configureEach {
+    // The APK contract test reads external samples that are not on the test classpath.
+    for (key in listOf("CLAUDE_PREVIOUS_APK", "CLAUDE_CURRENT_APK", "CLAUDE_DUET_APK")) {
+        inputs.file(providers.environmentVariable(key)).withPropertyName(key).optional()
+    }
+}
+
 android {
     namespace = "dev.chx.claudeprivacy"
     compileSdk = 36
@@ -42,8 +49,8 @@ android {
         applicationId = "dev.chx.claudeprivacy"
         minSdk = 32
         targetSdk = 35
-        versionCode = 22
-        versionName = "0.2.0"
+        versionCode = 23
+        versionName = "0.2.1"
     }
 
     signingConfigs {

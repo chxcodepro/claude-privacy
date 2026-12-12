@@ -1,6 +1,6 @@
 import { expect, test } from "vite-plus/test";
 
-import { defaultConfig, ipTimezone, parseConfig } from "./privacy-config";
+import { defaultConfig, ipTimezone, parseConfig, spoofPreview } from "./privacy-config";
 
 test("auto timezone waits for a matching lookup and clears on removing the IP", () => {
   const config = { allowedIps: ["8.8.4.4"], ipTimezones: {} };
@@ -33,4 +33,18 @@ test("Play Integrity blocking stays off by default and for existing configuratio
     parseConfig({ ...defaultConfig, spoof: { ...defaultConfig.spoof, playIntegrity: true } }).spoof
       .playIntegrity,
   ).toBe(true);
+});
+
+test("the preview warns about incompatible Claude settings even after restoring a backup", () => {
+  const restored = parseConfig({
+    ...defaultConfig,
+    spoof: { ...defaultConfig.spoof, sift: false, playIntegrity: true },
+  });
+  expect(spoofPreview("sift", defaultConfig)).toContain("域名");
+  for (const key of ["battery", "localIps"] as const) {
+    expect(spoofPreview(key, defaultConfig)).toContain("旧版 Sift");
+  }
+  expect(spoofPreview("sift", restored)).toContain("锁定");
+  expect(spoofPreview("playIntegrity", restored)).toContain("1.261210.19");
+  expect(spoofPreview("playIntegrity", restored)).toContain("锁定");
 });
