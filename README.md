@@ -4,7 +4,9 @@
 
 **支持 `com.anthropic.claude` 与 `com.anthropic.aibo`** · 已对 Claude **1.261113.19 / 1.261117.19 / 1.261120.19 / 1.261124.19 / 1.261127.19 / 1.261201.19 / 1.261205.13 / 1.261210.19 / 1.261211.19 / 1.261215.19 / 1.261218.19** 和 Claude Duet **1.261125.9** 完成 APK 接口静态检查。
 
-**v0.2.8 / Hook 29** 新增离线地图选点和国家、城市两栏选择器。手机输入时底栏暂时隐藏，退出输入后恢复。点右上角调色板选择圆润或轻简样式、六种主题色及明暗模式。外观自动保存在当前 WebUI，不随模块配置导出。
+**v0.2.9 / Hook 30** 将设置页预检和应用内出口核验改为请求 Cloudflare。安装模块后，请先更新 Hook 并重启手机，再打开 Claude 或 Duet。旧版 Hook 仍会访问 `claude.ai` 检测 IP。
+
+**界面设置**　手机输入时底栏暂时隐藏，退出输入后恢复。点右上角调色板选择圆润或轻简样式、六种主题色及明暗模式。外观自动保存在当前 WebUI，不随模块配置导出。
 
 **地图选点**　在「保护 → 模拟定位 → 地图选点」中先选国家或地区，再选城市，例如「美国 → 纽约」。可用中文或英文筛选城市，也可在地图上拖动、缩放后轻点选取坐标。点击「使用此位置」会开启草稿中的模拟定位，允许继续微调经纬度。点击「保存 Claude 保护」后重启 Claude。取消选点会保留原草稿。选点只更新位置，需要一并调整时区和语言时请使用「地区预设」。
 
@@ -63,7 +65,7 @@
 | Root      | SukiSU Ultra；为 `Claude Hook` 授予 Root 权限                                      |
 | Hook 框架 | LSPosed 已启用，将使用的 Claude／Claude Duet 加入后壳作用域                        |
 | 应用      | 包名 `com.anthropic.claude` 或 `com.anthropic.aibo`，按当前 APK 的接口结构自动识别 |
-| 网络      | 手机应用级 VPN 或软路由；当前节点应可连接 `claude.ai:443`                          |
+| 网络      | 手机应用级 VPN 或软路由；出口检测需连接 `www.cloudflare.com:443`                   |
 | 系统能力  | 内核支持 iptables `time` 匹配；设置页自动预检使用系统 `curl`                       |
 
 已记录的真机环境为 OnePlus PJZ110。未来采集协议或原生路径变化仍需审计；已开启保护的接口识别缺失、歧义或字段契约错误时，模块锁定联网并记录原因。详细结果见[验证记录](docs/VERIFICATION.md)。
@@ -84,7 +86,7 @@
 
 1. 在模块设置中点击 **检查更新**，或从 [Releases](https://github.com/chxcodepro/claude-privacy/releases) 下载开发版 ZIP。
 2. 在 SukiSU Ultra 中覆盖安装模块并重启。
-3. v0.2.8 沿用 **Hook 29**。如已安装该版本，无需重复安装后壳。使用旧版 Hook 时，回到模块设置，按提示点击 **更新 Hook**。使用 Duet 时在 LSPosed 中补勾其作用域。首次从 debug 签名切换到固定发布签名时，先导出配置，再卸载并重装后壳，重新授予 Root 并启用 LSPosed 作用域，详见[签名迁移](docs/SIGNING.md)。
+3. 打开模块设置，点击 **更新 Hook**，确认显示 **Hook 30** 后再重启手机。只更新 ZIP 会保留旧版应用内检测。使用 Duet 时在 LSPosed 中补勾其作用域。首次从 debug 签名切换到固定发布签名时，先导出配置，再卸载并重装后壳，重新授予 Root 并启用 LSPosed 作用域，详见[签名迁移](docs/SIGNING.md)。
 4. 使用 Claude 1.261218.19、1.261215.19、1.261211.19 或 1.261210.19 时，在「诊断与第三方」确认 **Sift 指纹开启、阻止 Play Integrity 关闭**。强制停止已运行的目标应用，再重新打开并完成核验。
 
 升级保留白名单和替身设置，配置文件位于 `/data/adb/claude_privacy/config.json`。使用相同发布签名的后续版本可覆盖安装后壳，保留其应用数据；更新后可复查 Root 授权和 LSPosed 作用域。
@@ -127,11 +129,11 @@
 
 ### 添加允许的公网 IPv4
 
-点击 **刷新出口 IPv4**，查看候选地址和地区后确认添加。设置页优先读取 Claude 的本机实测记录；没有记录时，匿名预检 `claude.ai/cdn-cgi/trace`。实际放行仍以 Claude 进程的启动核验为准。
+点击 **刷新出口 IPv4**，查看候选地址和地区后确认添加。设置页优先读取本机最近一次应用核验记录，并显示检测时间。没有完整记录时，才会发起预检。预检结果仅供添加候选地址，实际放行以应用进程核验为准。
 
-探测使用独立请求，不复用登录 Cookie、令牌、账号或设备标识，也不向第三方归属地服务提交 IP。**更多**按钮可按需打开 [Net.Coffee](https://ip.net.coffee/claude/) 作对比。
+设置页预检和应用启动、回到前台、切网时的核验只请求 `https://www.cloudflare.com/cdn-cgi/trace`。Cloudflare 会看到请求的出口 IP，并返回地址和地区码。检测不携带 Claude 登录 Cookie 或令牌，不跟随重定向，失败时不会改用 Claude 域名。**更多**按钮可按需打开 [Net.Coffee](https://ip.net.coffee/claude/) 作对比。
 
-软路由节点应能正常访问 Claude。应用级 VPN 和软路由共用当前入口；显式 Android HTTP/SOCKS 代理会保持锁定。按目标域名分流时，核验结果对应 `claude.ai`，其他服务域名可能走不同出口。
+**分流限制**　设置页和应用进程可能走不同网络。按域名分流时，即使在应用进程内，Cloudflare 看到的出口也可能与 Claude 业务请求不同。请核对两者的路由规则，检测通过不能证明 Claude 服务可达或实际使用同一 IP。显式 Android HTTP/SOCKS 代理仍会使核验保持锁定。
 
 ### 设置时区与语言
 
@@ -167,7 +169,7 @@ vp install
 ./scripts/package.ps1
 ```
 
-构建生成的 `artifacts/claude-privacy-0.2.8-dev.zip` 包含 WebUI、Hook APK 和模块脚本。打包脚本仅使用已签名、不可调试的 release Hook APK，签名前校验固定公开证书，缺少私钥或证书不匹配时构建失败。仅开发调试时可在 `hook` 目录运行 `./gradlew.bat :app:assembleDebug`，不需要发布密钥。
+构建生成的 `artifacts/claude-privacy-0.2.9-dev.zip` 包含 WebUI、Hook APK 和模块脚本。打包脚本仅使用已签名、不可调试的 release Hook APK，签名前校验固定公开证书，缺少私钥或证书不匹配时构建失败。仅开发调试时可在 `hook` 目录运行 `./gradlew.bat :app:assembleDebug`，不需要发布密钥。
 
 ### 项目结构
 

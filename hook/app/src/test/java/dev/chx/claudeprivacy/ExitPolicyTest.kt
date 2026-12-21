@@ -30,16 +30,16 @@ class ExitPolicyTest {
         }
     }
 
-    @Test fun onlyTheClaudeEdgeCanReportTheExitAndRegion() {
-        val trace = "h=claude.ai\r\nip=$ip\r\nloc=US\r\n"
-        assertEquals(ClaudeEdgeExit(ip, "US"), parseClaudeEdgeTrace(trace))
-        for (invalid in listOf(trace.replace("claude.ai", "example.com"),
+    @Test fun onlyCloudflareCanReportTheExitAndRegion() {
+        val trace = "h=www.cloudflare.com\r\nip=$ip\r\nloc=US\r\n"
+        assertEquals(ExitObservation(ip, "US"), parseCloudflareTrace(trace))
+        for (invalid in listOf(trace.replace("www.cloudflare.com", "claude.ai"), trace + "h=www.cloudflare.com",
                 trace.replace(ip, "192.168.0.1"), trace.replace(ip, "2001:db8::1"), trace + "ip=1.1.1.1")) {
-            assertThrows(IllegalArgumentException::class.java) { parseClaudeEdgeTrace(invalid) }
+            assertThrows(IllegalArgumentException::class.java) { parseCloudflareTrace(invalid) }
         }
         for (invalid in listOf(trace.replace("loc=US", ""), trace.replace("loc=US", "loc=ZZ"), trace + "loc=CN")) {
             assertEquals(ExitRejection.REGION_UNKNOWN, assertThrows(ExitDenied::class.java) {
-                parseClaudeEdgeTrace(invalid)
+                parseCloudflareTrace(invalid)
             }.rejection)
         }
     }

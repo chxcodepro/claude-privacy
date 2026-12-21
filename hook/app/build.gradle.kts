@@ -49,8 +49,8 @@ android {
         applicationId = "dev.chx.claudeprivacy"
         minSdk = 32
         targetSdk = 35
-        versionCode = 29
-        versionName = "0.2.7"
+        versionCode = 30
+        versionName = "0.2.9"
 
         val versions = rootProject.file("../apps/web/src/compact-claude-versions.txt")
         resValue("string", "compact_claude_versions", versions.readText().trim())

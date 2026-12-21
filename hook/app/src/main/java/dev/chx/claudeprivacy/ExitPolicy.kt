@@ -14,19 +14,19 @@ internal class ExitDenied(val rejection: ExitRejection, val ip: String? = null, 
     SecurityException(rejection.status, cause)
 
 private val countryCodes = Locale.getISOCountries().toSet()
-internal const val CLAUDE_PRODUCTION_HOST = "claude.ai"
+internal const val EXIT_PROBE_HOST = "www.cloudflare.com"
 
-internal data class ClaudeEdgeExit(val ip: String, val country: String)
+internal data class ExitObservation(val ip: String, val country: String)
 
-internal fun parseClaudeEdgeTrace(body: String): ClaudeEdgeExit {
+internal fun parseCloudflareTrace(body: String): ExitObservation {
     val fields = body.lineSequence().map { it.split('=', limit = 2) }
         .filter { it.size == 2 && it[0] in setOf("h", "ip", "loc") }.groupBy({ it[0] }, { it[1] })
-    require(fields["h"]?.singleOrNull() == CLAUDE_PRODUCTION_HOST) { "Unexpected Claude trace host" }
+    require(fields["h"]?.singleOrNull() == EXIT_PROBE_HOST) { "Unexpected Cloudflare trace host" }
     val ip = fields["ip"]?.singleOrNull()?.takeIf(::isPublicIpv4)
-        ?: throw IllegalArgumentException("Claude trace has no valid public IPv4")
+        ?: throw IllegalArgumentException("Cloudflare trace has no valid public IPv4")
     val country = fields["loc"]?.singleOrNull()?.takeIf { it in countryCodes }
         ?: throw ExitDenied(ExitRejection.REGION_UNKNOWN, ip)
-    return ClaudeEdgeExit(ip, country)
+    return ExitObservation(ip, country)
 }
 
 internal fun requireAllowlisted(allowed: List<String>, ip: String? = null) {

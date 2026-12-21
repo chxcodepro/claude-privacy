@@ -37,7 +37,7 @@ export interface GateStatus {
   revision?: number;
 }
 
-export const requiredHookVersion = 29;
+export const requiredHookVersion = 30;
 
 export async function readCollectionReport(clear = false): Promise<CollectionReport> {
   if (import.meta.env.DEV && !("ksu" in globalThis))
@@ -224,7 +224,7 @@ export async function readExitCandidate(): Promise<ProbeResult> {
       typeof entry.ip !== "string" ||
       !isPublicIPv4(entry.ip)
     )
-      throw new Error("Claude 服务未回显有效公网 IPv4。");
+      throw new Error("Cloudflare 未返回有效的公网 IPv4。");
     const country =
       "countryCode" in entry &&
       typeof entry.countryCode === "string" &&

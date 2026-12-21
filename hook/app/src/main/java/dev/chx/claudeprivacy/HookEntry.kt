@@ -204,17 +204,17 @@ class HookEntry : IXposedHookLoadPackage {
         }
     }
 
-    private fun probeClaudeEdge(network: Network, addresses: List<Inet4Address>, attempt: ExitAttempt): ClaudeEdgeExit {
-        val url = "https://$CLAUDE_PRODUCTION_HOST/cdn-cgi/trace"
+    private fun probeCloudflare(network: Network, addresses: List<Inet4Address>, attempt: ExitAttempt): ExitObservation {
+        val url = "https://$EXIT_PROBE_HOST/cdn-cgi/trace"
         // A system HTTP/SOCKS proxy needs its own restricted firewall path. Never silently bypass it.
         check(ProxySelector.getDefault()?.select(URI(url)).orEmpty().none { it.type() != Proxy.Type.DIRECT }) {
-            "Claude exit probe requires VPN or direct routing, not a system proxy"
+            "Exit probe requires VPN or direct routing, not a system proxy"
         }
         val client = OkHttpClient.Builder()
             .socketFactory(network.socketFactory)
             .dns(object : Dns {
                 override fun lookup(hostname: String): List<InetAddress> =
-                    if (hostname == CLAUDE_PRODUCTION_HOST) addresses else throw UnknownHostException(hostname)
+                    if (hostname == EXIT_PROBE_HOST) addresses else throw UnknownHostException(hostname)
             })
             .connectionPool(ConnectionPool(0, 1, TimeUnit.SECONDS))
             .proxy(Proxy.NO_PROXY)
@@ -226,17 +226,16 @@ class HookEntry : IXposedHookLoadPackage {
             .callTimeout(8, TimeUnit.SECONDS)
             .build()
         val request = Request.Builder().url(url)
-            .header("User-Agent", "Claude-Privacy-Gate")
             .header("Cache-Control", "no-store")
             .build()
         val call = client.newCall(request)
         attempt.track(call)
         attempt.checkActive()
         return call.execute().use { response ->
-            check(response.code == 200) { "Claude trace HTTP ${response.code}" }
+            check(response.code == 200) { "Cloudflare trace HTTP ${response.code}" }
             val source = checkNotNull(response.body).source()
-            check(!source.request(4097L)) { "Claude trace response too large" }
-            parseClaudeEdgeTrace(source.readUtf8())
+            check(!source.request(4097L)) { "Cloudflare trace response too large" }
+            parseCloudflareTrace(source.readUtf8())
         }
     }
 
@@ -258,15 +257,15 @@ class HookEntry : IXposedHookLoadPackage {
         val cancellation = CancellationSignal()
         attempt.track(cancellation)
         attempt.checkActive()
-        DnsResolver.getInstance().query(network, CLAUDE_PRODUCTION_HOST, DnsResolver.TYPE_A,
+        DnsResolver.getInstance().query(network, EXIT_PROBE_HOST, DnsResolver.TYPE_A,
             DnsResolver.FLAG_EMPTY, Executor { it.run() }, cancellation,
             object : DnsResolver.Callback<List<InetAddress>> {
                 override fun onAnswer(addresses: List<InetAddress>, rcode: Int) {
                     if (rcode == 0) answer.complete(addresses)
-                    else answer.completeExceptionally(UnknownHostException("Claude DNS response failed"))
+                    else answer.completeExceptionally(UnknownHostException("Cloudflare DNS response failed"))
                 }
                 override fun onError(error: DnsResolver.DnsException) {
-                    answer.completeExceptionally(UnknownHostException("Claude DNS lookup failed").apply { initCause(error) })
+                    answer.completeExceptionally(UnknownHostException("Cloudflare DNS lookup failed").apply { initCause(error) })
                 }
             })
         val addresses = try {
@@ -274,12 +273,12 @@ class HookEntry : IXposedHookLoadPackage {
         } catch (error: ExecutionException) {
             throw error.cause ?: error
         } catch (_: TimeoutException) {
-            throw SocketTimeoutException("Claude DNS lookup timed out")
+            throw SocketTimeoutException("Cloudflare DNS lookup timed out")
         } finally {
             cancellation.cancel()
         }
         attempt.checkActive()
-        if (addresses.isEmpty()) throw UnknownHostException("Claude API has no IPv4 address")
+        if (addresses.isEmpty()) throw UnknownHostException("Cloudflare probe has no IPv4 address")
         return addresses
     }
 
@@ -293,7 +292,7 @@ class HookEntry : IXposedHookLoadPackage {
         attempt.stage = "network"
         val (network, link) = awaitProbeNetwork(attempt)
         if (connectivity.activeNetwork != network) throw IOException("Network changed during probe")
-        check(link.httpProxy == null) { "Claude exit probe requires VPN or direct routing, not a system proxy" }
+        check(link.httpProxy == null) { "Exit probe requires VPN or direct routing, not a system proxy" }
         val iface = checkNotNull(link.interfaceName) { "No network interface" }
         attempt.stage = "dns"
         val addresses = resolveProbeAddresses(network, attempt)
@@ -304,7 +303,7 @@ class HookEntry : IXposedHookLoadPackage {
             bridge(context, "probe", addresses.joinToString(",") { checkNotNull(it.hostAddress) })
         }
         attempt.stage = "https"
-        val (ip, country) = probeClaudeEdge(network, addresses, attempt)
+        val (ip, country) = probeCloudflare(network, addresses, attempt)
         attempt.checkActive()
         if (connectivity.activeNetwork != network) throw IOException("Network changed during probe")
         val zone = IcuTimeZone.getAvailableIDs(IcuTimeZone.SystemTimeZoneType.CANONICAL_LOCATION, country, null)

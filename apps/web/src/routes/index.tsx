@@ -275,7 +275,7 @@ function HomePage() {
           ipRegions: region ? { ...config.ipRegions, [ip]: region } : config.ipRegions,
           ipTimezones: zone ? { ...config.ipTimezones, [ip]: zone } : config.ipTimezones,
         },
-        "IPv4 已添加 · 打开 Claude 核验",
+        hookInstalled ? "IPv4 已添加 · 打开 Claude 核验" : "IPv4 已添加 · 请先安装或更新 Hook",
       )
     ) {
       localStorage.setItem("claudePrivacy.setupComplete", "1");
@@ -378,6 +378,9 @@ function HomePage() {
       <Button disabled={busy || detecting} onClick={() => void detect()} variant="secondary">
         {detecting ? "正在获取…" : "刷新出口 IPv4"}
       </Button>
+      <p className="text-muted-foreground text-xs leading-relaxed">
+        通过 Cloudflare 检测出口。按域名分流时，应用实际出口可能不同。
+      </p>
       {probe && (
         <div aria-live="polite" className="grid gap-2 text-sm">
           <span className="font-mono font-medium">{probe.ip}</span>
@@ -385,7 +388,7 @@ function HomePage() {
             <span className="text-muted-foreground">
               {probe.source === "claude"
                 ? `${probe.region} · 实测于 ${new Date(probe.checkedAt * 1000).toLocaleString()}`
-                : [probe.region, "Claude 服务可达"].filter(Boolean).join(" · ")}
+                : [probe.region, "Cloudflare 检测"].filter(Boolean).join(" · ")}
             </span>
             <Button onClick={() => void openMore()} size="sm" variant="ghost">
               更多 <ExternalLink className="size-3.5" />
@@ -491,7 +494,7 @@ function HomePage() {
         .filter(Boolean)
         .join(" · ");
   const languageVerified = status.appliedLanguage?.toLowerCase() === config.language.toLowerCase();
-  const serviceReady = probe?.source === "preflight" && probeAlreadyAllowed;
+  const preflightIpAllowed = probe?.source === "preflight" && probeAlreadyAllowed;
   const addButton = (
     <Button
       aria-expanded={adding}
@@ -536,9 +539,11 @@ function HomePage() {
                 ? [status.ip, config.ipRegions[status.ip], statusReason].filter(Boolean).join(" · ")
                 : statusReason ||
                   (status.state === "unconfigured"
-                    ? serviceReady
-                      ? "Claude 服务可达 · 等待应用核验"
-                      : "打开 Claude 核验当前出口"
+                    ? preflightIpAllowed
+                      ? "Cloudflare 检测 · 等待应用核验"
+                      : hookInstalled
+                        ? "打开 Claude 核验当前出口"
+                        : "请先安装或更新 Hook"
                     : "等待核验")}
             </p>
           )}
@@ -598,7 +603,7 @@ function HomePage() {
         >
           <p className="flex items-center gap-2 text-sm">
             <Box aria-hidden="true" className="text-primary size-5" />
-            LSPosed Hook
+            {hookVersion > 0 ? "请先更新 Hook，旧版仍会向 Claude 查询 IP。" : "LSPosed Hook"}
           </p>
           <Button disabled={busy} onClick={() => void setupHook()} size="sm">
             {hookVersion > 0 ? "更新 Hook" : "安装"}

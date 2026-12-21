@@ -61,7 +61,7 @@ test("service preflight displays before launch, and a manual entry is saved pend
   await page.getByRole("button", { name: "安装 Claude Hook" }).click();
   await page.getByRole("button", { name: "检查 Root 授权" }).click();
   await expect(page.getByText("8.8.4.4", { exact: true })).toBeVisible();
-  await expect(page.getByText("日本 · Claude 服务可达")).toBeVisible();
+  await expect(page.getByText("日本 · Cloudflare 检测")).toBeVisible();
   await expect(page.getByRole("heading", { name: "地区与语言" })).toHaveCount(0);
   await page.getByRole("textbox", { name: "手动输入公网 IPv4" }).fill("1.1.1.1");
   await page.getByRole("button", { name: "允许并进入", exact: true }).click();
@@ -77,7 +77,7 @@ test("service preflight displays before launch, and a manual entry is saved pend
   await page.getByRole("button", { name: "添加", exact: true }).click();
   await page.getByRole("button", { name: "刷新出口 IPv4" }).click();
   await page.getByRole("button", { name: "确认添加" }).click();
-  await expect(page.getByText("Claude 服务可达 · 等待应用核验")).toBeVisible();
+  await expect(page.getByText("Cloudflare 检测 · 等待应用核验")).toBeVisible();
   await expect(page.getByText("Asia/Tokyo · UTC+9")).toBeVisible();
   await expect(page.getByText("Claude 读回一致")).toHaveCount(0);
   await page.reload({ waitUntil: "networkidle" });
